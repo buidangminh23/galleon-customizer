@@ -332,7 +332,7 @@ QByteArray linuxInitialPagesJson(const QList<DesktopApp> &apps, const QList<Stea
         {QStringLiteral("max"), galleon::protocol::KeyCount}});
     pages.insert(QStringLiteral("systeme"), system);
     root.insert(QStringLiteral("pages"), pages);
-    return QJsonDocument(seedWindowsLaunchers(root, apps, games)).toJson();
+    return preparePagesJson(QJsonDocument(seedWindowsLaunchers(root, apps, games)).toJson());
 }
 
 QByteArray preparePagesJson(const QByteArray &bytes)
@@ -342,7 +342,27 @@ QByteArray preparePagesJson(const QByteArray &bytes)
         return bytes;
     return QJsonDocument(fixedWindowsPages(QJsonDocument::fromJson(bytes).object())).toJson();
 #else
-    return bytes;
+    if (!parsePagesConfig(bytes).config)
+        return bytes;
+    QJsonObject root = QJsonDocument::fromJson(bytes).object();
+    QJsonObject dials = root.value(QStringLiteral("dials")).toObject();
+    bool changed = false;
+    for (auto it = dials.begin(); it != dials.end(); ++it) {
+        QJsonObject dial = it.value().toObject();
+        QJsonObject turn = dial.value(QStringLiteral("turn")).toObject();
+        if (turn.value(QStringLiteral("type")) != QStringLiteral("media")
+            || turn.value(QStringLiteral("command")) != QStringLiteral("volume"))
+            continue;
+        turn.insert(QStringLiteral("type"), QStringLiteral("sound.volume"));
+        turn.remove(QStringLiteral("command"));
+        dial.insert(QStringLiteral("turn"), turn);
+        it.value() = dial;
+        changed = true;
+    }
+    if (!changed)
+        return bytes;
+    root.insert(QStringLiteral("dials"), dials);
+    return QJsonDocument(root).toJson();
 #endif
 }
 

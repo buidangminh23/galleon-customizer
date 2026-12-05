@@ -1,6 +1,6 @@
 {
   "name": "@minhspark/galleon-customizer",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Customise every key, dial and the LCD strip of the Corsair Galleon 100 SD on Linux (GNOME). Installs the app with one npx command.",
   "keywords": [
     "corsair",

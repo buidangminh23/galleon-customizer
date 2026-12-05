@@ -13,8 +13,7 @@
     },
     "1": {
       "turn": {
-        "type": "media",
-        "command": "volume",
+        "type": "sound.volume",
         "step": 3
       },
       "press": {

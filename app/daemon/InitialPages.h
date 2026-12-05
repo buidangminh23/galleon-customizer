@@ -19,7 +19,6 @@ namespace galleond {
 [[nodiscard]] QJsonObject seedWindowsLaunchers(QJsonObject root, const QList<DesktopApp> &apps, const QList<SteamGame> &games);
 // No discovery: existing keys/empty slots stay fixed, including on reload and edit.
 [[nodiscard]] QJsonObject fixedWindowsPages(QJsonObject root);
-// Validates and freezes Windows auto-fill. Linux returns the original bytes unchanged.
 [[nodiscard]] QByteArray preparePagesJson(const QByteArray &bytes);
 [[nodiscard]] QStringList windowsAppCategories(const QString &name, const QString &folder);
 }

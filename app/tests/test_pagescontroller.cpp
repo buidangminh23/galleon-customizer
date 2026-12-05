@@ -592,6 +592,62 @@ private Q_SLOTS:
         QCOMPARE(f.media.seekTotal, -10 + 10);
     }
 
+#ifndef Q_OS_WIN
+    void aLegacyVolumeDialControlsSystemSoundWithAnActivePlayerAfterRestart()
+    {
+        QTemporaryDir const dir;
+        const QString file = dir.filePath("pages.json");
+        const QByteArray legacy = QJsonDocument(QJsonObject{
+            {"version", 1}, {"home", "main"},
+            {"pages", QJsonObject{{"main", page({})}}},
+            {"dials", QJsonObject{{"1", QJsonObject{{"turn", QJsonObject{
+                {"type", "media"}, {"command", "volume"}, {"step", 3}}}}}}}
+        }).toJson();
+        QVERIFY(writeFile(file, legacy));
+        int percent = 50;
+        QStringList commands;
+        BuiltinActions::Host host;
+        host.which = [](const QString &program) { return program == QStringLiteral("wpctl"); };
+        host.run = [&](const QStringList &argv, const QByteArray &, int, QByteArray *out) {
+            commands << argv.join(QLatin1Char(' '));
+            if (argv == QStringList{"wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"}) {
+                if (out)
+                    *out = "Volume: " + QByteArray::number(percent / 100.0, 'f', 2);
+                return 0;
+            }
+            if (argv.size() == 6 && argv.mid(0, 5) == QStringList{
+                    "wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@"}
+                && argv.last().endsWith(QLatin1Char('%'))) {
+                bool ok = false;
+                const int next = argv.last().chopped(1).toInt(&ok);
+                if (ok && next >= 0 && next <= 100) {
+                    percent = next;
+                    return 0;
+                }
+            }
+            return 1;
+        };
+        for (int restart = 0; restart < 2; ++restart) {
+            Fixture f;
+            f.controller->builtins().setHost(host);
+            f.controller->builtins().setSynchronous(true);
+            f.media.setState(MediaController::State::Playing);
+            f.controller->loadFile(file);
+            const int before = percent;
+            f.turnDial(1, 2);
+            QCOMPARE(percent, before + 6);
+            f.turnDial(1, -1);
+            QCOMPARE(percent, before + 3);
+            QCOMPARE(f.media.volumeTotal, 0);
+        }
+        QCOMPARE(commands.size(), 8);
+        QCOMPARE(percent, 56);
+        QFile saved(file);
+        QVERIFY(saved.open(QIODevice::ReadOnly));
+        QCOMPARE(saved.readAll(), legacy);
+    }
+#endif
+
     void anEmptyKeyDoesNothing()
     {
         Fixture f;

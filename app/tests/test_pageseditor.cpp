@@ -118,7 +118,25 @@ private Q_SLOTS:
         QCOMPARE(required(key).action.desktop, QStringLiteral("tool.desktop"));
         QVERIFY(required(key).label.isEmpty()); // the application's own label and icon are used
         QVERIFY(config.pages.value("main").keys[0].has_value()); // the other keys are still there
-        QVERIFY(config.dials[0].turn.type == ActionType::Media);
+        QVERIFY(config.dials[0].turn.type == ActionType::Builtin);
+        QCOMPARE(config.dials[0].turn.builtin, QStringLiteral("sound.volume"));
+    }
+
+    void importedVolumeDialsStaySystemActionsAfterEditingAndReloading()
+    {
+        Environment const env;
+        QVERIFY(PagesEditor::replaceAll(env.pages(), defaultPagesJson()).ok);
+        const auto imported = configOf(env.pages());
+        QCOMPARE(imported.dials[0].turn.builtin, QStringLiteral("sound.volume"));
+        QCOMPARE(imported.dials[0].turn.options.value("step").toInt(), 2);
+        QVERIFY(PagesEditor::assignApp(env.pages(), "main", 4, "tool.desktop").ok);
+        const auto edited = configOf(env.pages());
+        QCOMPARE(edited.dials[0], imported.dials[0]);
+        QCOMPARE(edited.dials[1], imported.dials[1]);
+        QCOMPARE(required(edited.pages.value("main").keys[3]).action,
+                 required(imported.pages.value("main").keys[3]).action);
+        QVERIFY(PagesEditor::replaceAll(env.pages(), readFile(env.pages())).ok);
+        QCOMPARE(configOf(env.pages()).dials[0], imported.dials[0]);
     }
 
     void aKeyThatWasUsedIsReplacedWithoutItsOldLabel()

@@ -217,6 +217,51 @@ private Q_SLOTS:
         QVERIFY(required(parsed.config).pages.value("systeme").keys[0].has_value());
     }
 #else
+    void legacyVolumeDialsUseSystemSoundWithoutChangingOtherActions()
+    {
+        QJsonObject root = QJsonDocument::fromJson(defaultPagesJson()).object();
+        QJsonObject dials = root.value("dials").toObject();
+        QJsonObject right = dials.value("1").toObject();
+        right.insert("turn", QJsonObject{{"type", "media"}, {"command", "volume"}, {"step", -3}});
+        dials.insert("1", right);
+        root.insert("dials", dials);
+        const QByteArray migrated = preparePagesJson(QJsonDocument(root).toJson());
+        const auto parsed = parsePagesConfig(migrated);
+        QVERIFY2(parsed.config.has_value(), qPrintable(parsed.errors.join('\n')));
+        QCOMPARE(required(parsed.config).dials[0].turn.builtin, QStringLiteral("sound.volume"));
+        QCOMPARE(required(parsed.config).dials[0].turn.options.value("step").toInt(), 2);
+        QCOMPARE(required(parsed.config).dials[1].turn.builtin, QStringLiteral("sound.volume"));
+        QCOMPARE(required(parsed.config).dials[1].turn.options.value("step").toInt(), -3);
+        QJsonObject expected = root;
+        for (const QString &id : {QStringLiteral("0"), QStringLiteral("1")}) {
+            QJsonObject dial = dials.value(id).toObject();
+            QJsonObject turn = dial.value("turn").toObject();
+            turn.insert("type", "sound.volume");
+            turn.remove("command");
+            dial.insert("turn", turn);
+            dials.insert(id, dial);
+        }
+        expected.insert("dials", dials);
+        QCOMPARE(QJsonDocument::fromJson(migrated).object(), expected);
+        QCOMPARE(preparePagesJson(migrated), migrated);
+
+        const QByteArray standard = preparePagesJson(defaultPagesJson());
+        const auto original = required(parsePagesConfig(defaultPagesJson()).config);
+        const auto normalized = required(parsePagesConfig(standard).config);
+        QCOMPARE(normalized.dials[1], original.dials[1]);
+        QCOMPARE(normalized.pages, original.pages);
+    }
+
+    void invalidProfilesAreNotRepairedOrPartiallyMigrated()
+    {
+        for (const QByteArray &bytes : {QByteArray("not json"),
+                 QByteArray(R"({"version":1,"home":"main","pages":{"main":{"keys":[]}},"dials":{"1":{"turn":{"type":"media","command":"volume","step":0}}}})"),
+                 QByteArray(R"({"version":1,"home":"main","pages":{"main":{"keys":[]}},"dials":{"1":{"turn":{"type":"media","command":"volume","step":3,"unknown":true}}}})")}) {
+            QVERIFY(!parsePagesConfig(bytes).config);
+            QCOMPARE(preparePagesJson(bytes), bytes);
+        }
+    }
+
     void linuxFirstRunHasFiveFixedPagesWithAtMostTwelveKeysEach()
     {
         QList<DesktopApp> apps;
@@ -247,6 +292,8 @@ private Q_SLOTS:
         const auto parsed = parsePagesConfig(bytes);
         QVERIFY2(parsed.config.has_value(), qPrintable(parsed.errors.join('\n')));
         const auto &config = required(parsed.config);
+        QCOMPARE(config.dials[0].turn.builtin, QStringLiteral("sound.volume"));
+        QCOMPARE(config.dials[0].turn.options.value("step").toInt(), 2);
         QCOMPARE(config.themes.size(), std::size_t(5));
         QCOMPARE(config.pages.size(), 5);
         QVERIFY(!config.screensaver.enabled());

@@ -122,7 +122,9 @@ The "AI Sessions" page and the AI Quota touch strip need the Windows plugin and 
 
 Dials:
 - Left: turn = next/previous page, press = back to "Capture & Shortcuts".
-- Right: turn = volume (3 % per step), press = mute.
+- Right: turn = system volume (3 % per step), press = mute.
+
+Since 0.3.1, Linux upgrades legacy dial volume bindings to system volume when loading or importing a profile. This keeps the dial working with Chrome/YouTube and after restoring older settings. Player-specific volume actions on buttons remain unchanged.
 
 ## Files
 
